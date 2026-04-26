@@ -17,8 +17,8 @@ import db
 
 
 # Windows taskbar identity & App version
-APP_ID = "mythosworks.chronos.timeclock.1.0"
 ver = 1.0
+APP_ID = f"mythosworks.chronos.timeclock.{ver}"
 
 
 def main():
@@ -42,6 +42,7 @@ def main():
         window.setWindowIcon(QIcon(str(icon_path)))
 
         current_uid = None
+        current_user = None
 
         def refresh_button():
             nonlocal current_uid
@@ -52,11 +53,22 @@ def main():
         def handle_punch_logic():
             nonlocal current_uid
             action = window.clock_page.smart_button.text()
-            db.execute_punch(connection, cursor, current_uid, action)
+            punch_result = db.execute_punch(connection, cursor, current_uid, action)
+            if "flagged" in punch_result[1]:
+                window.clock_page.status_label.setStyleSheet("font-size: 14px; font-weight: bold; color: yellow; margin-bottom: 20px")
+                window.clock_page.status_label.setText(punch_result[1])
+
+            elif punch_result[0]:
+                window.clock_page.status_label.setStyleSheet("font-size: 14px; font-weight: bold; color: green; margin-bottom: 20px")
+                window.clock_page.status_label.setText(punch_result[1])
+            else:
+                window.clock_page.status_label.setStyleSheet("font-size: 14px; font-weight: bold; color: red; margin-bottom: 20px")
+                window.clock_page.status_label.setText(punch_result[1])
             refresh_button()
 
         def handle_login_logic():
             nonlocal current_uid
+            nonlocal current_user
             uid = window.login_page.user_id.text()
             pin = window.login_page.pin.text()
 
@@ -69,11 +81,14 @@ def main():
 
             if success:
                 current_uid = result[0]
+                current_user = result[1]
                 window.login_page.user_id.clear()
                 window.login_page.pin.clear()
                 db.update_last_login(connection, cursor, current_uid)
                 window.go_to_clock()
-                window.clock_page.user_label.setText(f"Welcome, {result[1]}")
+                window.clock_page.user_label.setText(f"Welcome, {current_user}")
+                window.clock_page.status_label.setStyleSheet("font-size: 14px; font-weight: bold; color: green; margin-bottom: 20px")
+                window.clock_page.status_label.setText("Ready...")
                 refresh_button()
             else:
                 # 1. Update the status message & Clear labels
@@ -85,12 +100,30 @@ def main():
                 # 3. Focus back on ID for a quick retry
                 window.login_page.user_id.setFocus()
 
+        def handle_timecard_logic():
+            window.go_to_timecard()
+            window.timecard_page.user_label.setText(f"{current_user}'s Weekly Summary")
+            summary = db.get_week_summary(cursor, current_uid)
+
+            for day, value in summary.items():
+                if day in window.timecard_page.day_value_labels:
+                    window.timecard_page.day_value_labels[day].setText(str(value))
+
+            window.timecard_page.total_hours_label.setText(str(summary["total"]))
+            window.timecard_page.overtime_hours_label.setText(str(summary["ot"]))
+
+        def timecard_back_button():
+            window.go_to_clock()
+
         def handle_logout_logic():
             nonlocal current_uid
+            nonlocal current_user
             current_uid = None
+            current_user = None
             window.clock_page.smart_button.setText("Checking...")
             window.clock_page.smart_button.setEnabled(True)
             window.clock_page.user_label.clear()
+            window.clock_page.status_label.clear()
             window.login_page.user_id.clear()
             window.login_page.pin.clear()
             window.login_page.status_label.setText("Please Login")
@@ -101,6 +134,8 @@ def main():
         # Connect UI to logic functions
         window.login_page.login_btn.clicked.connect(handle_login_logic)
         window.clock_page.smart_button.clicked.connect(handle_punch_logic)
+        window.clock_page.timecard_button.clicked.connect(handle_timecard_logic)
+        window.timecard_page.back_button.clicked.connect(timecard_back_button)
         window.clock_page.logout_button.clicked.connect(handle_logout_logic)
 
         window.show()

@@ -1,4 +1,6 @@
-from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, QPushButton, QLabel, QLineEdit, QStackedWidget)
+from PySide6.QtWidgets import (
+    QApplication, QMainWindow, QWidget, QVBoxLayout, QGridLayout,
+    QPushButton, QLabel, QLineEdit, QStackedWidget)
 from PySide6.QtCore import QTimer, QDateTime, Qt
 
 
@@ -115,7 +117,12 @@ class ClockScreen(QWidget):
         # Clock Label (Large and centered)
         self.clock_label = QLabel()
         self.clock_label.setAlignment(Qt.AlignCenter)
-        self.clock_label.setStyleSheet("font-size: 64px; font-weight: bold; color: white; margin-bottom: 20px;")
+        self.clock_label.setStyleSheet("font-size: 64px; font-weight: bold; color: white; margin-bottom: 10px;")
+
+        # Status Label
+        self.status_label = QLabel("Ready...")
+        self.status_label.setAlignment(Qt.AlignCenter)
+        self.status_label.setStyleSheet("font-size: 14px; font-weight: bold; color: green; margin-bottom: 20px")
 
         # The Single Smart Button
         self.smart_button = QPushButton("Checking...")
@@ -143,6 +150,32 @@ class ClockScreen(QWidget):
             }
         """)
 
+        # The Single Smart Button
+        self.timecard_button = QPushButton("Timecard")
+        self.timecard_button.setMinimumHeight(80)  # Larger touch target
+        self.timecard_button.setStyleSheet("""
+                    QPushButton {
+                        background-color: #2E7D32;
+                        color: white;
+                        border-radius: 12px;
+                        font-size: 20px;
+                        font-weight: bold;
+                        border: 2px solid #1B5E20;
+                    }
+                    QPushButton:hover {
+                        background-color: #388E3C;
+                    }
+                    QPushButton:pressed {
+                        background-color: #1B5E20;
+                        padding-top: 5px;
+                    }
+                    QPushButton:disabled {
+                        background-color: #444444;
+                        color: #888888;
+                        border: none;
+                    }
+                """)
+
         self.logout_button = QPushButton("Logout")
         self.logout_button.setStyleSheet("color: #888888; background: transparent; text-decoration: underline; font-size: 14px; margin-top: 10px;")
 
@@ -151,8 +184,10 @@ class ClockScreen(QWidget):
         layout.addWidget(self.user_label)
         layout.addWidget(self.date_label)
         layout.addWidget(self.clock_label)
+        layout.addWidget(self.status_label)
         layout.addStretch(1)
         layout.addWidget(self.smart_button)
+        layout.addWidget(self.timecard_button)
         layout.addWidget(self.logout_button)
 
         timer = QTimer(self)
@@ -168,6 +203,94 @@ class ClockScreen(QWidget):
         self.clock_label.setText(now.toString("hh:mm:ss AP"))
 
 
+class TimecardScreen(QWidget):
+    def __init__(self):
+        super().__init__()
+
+        main_layout = QVBoxLayout()
+        self.setLayout(main_layout)
+
+        self.user_label = QLabel("")
+        self.user_label.setAlignment(Qt.AlignCenter)
+        self.user_label.setStyleSheet(
+            "font-size: 18px; font-weight: bold; color: #4CAF50; margin-bottom: 10px;"
+        )
+
+        main_layout.addWidget(self.user_label)
+
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(24)
+        grid.setVerticalSpacing(10)
+
+        days = [
+            "Monday", "Tuesday", "Wednesday", "Thursday",
+            "Friday", "Saturday", "Sunday"
+        ]
+
+        self.day_value_labels = {}
+
+        for row, day in enumerate(days):
+            day_label = QLabel(f"{day}:")
+            day_label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+            day_label.setStyleSheet(
+                "font-size: 14px; font-weight: bold; color: #FFFFFF;"
+            )
+
+            value_label = QLabel("0.0")
+            value_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            value_label.setStyleSheet(
+                "font-size: 14px; font-weight: bold; color: #FFFFFF;"
+            )
+
+            self.day_value_labels[day] = value_label
+
+            grid.addWidget(day_label, row, 0)
+            grid.addWidget(value_label, row, 1)
+
+        self.total_label = QLabel("Total Hours:")
+        self.total_label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        self.total_label.setStyleSheet(
+            "font-size: 14px; font-weight: bold; color: #4CAF50;"
+        )
+
+        self.total_hours_label = QLabel("0.0")
+        self.total_hours_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.total_hours_label.setStyleSheet(
+            "font-size: 14px; font-weight: bold; color: #4CAF50;"
+        )
+
+        self.overtime_label = QLabel("Overtime Hours:")
+        self.overtime_label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        self.overtime_label.setStyleSheet(
+            "font-size: 14px; font-weight: bold; color: #FF0000;"
+        )
+
+        self.overtime_hours_label = QLabel("0.0")
+        self.overtime_hours_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.overtime_hours_label.setStyleSheet(
+            "font-size: 14px; font-weight: bold; color: #FF0000;"
+        )
+
+        grid.addWidget(self.total_label, 7, 0)
+        grid.addWidget(self.total_hours_label, 7, 1)
+        grid.addWidget(self.overtime_label, 8, 0)
+        grid.addWidget(self.overtime_hours_label, 8, 1)
+
+        grid.setColumnStretch(0, 1)
+        grid.setColumnStretch(1, 1)
+
+        main_layout.addLayout(grid)
+        main_layout.addStretch(1)
+
+        self.back_button = QPushButton("Back")
+        self.back_button.setStyleSheet(
+            "color: #888888; background: transparent; text-decoration: underline; "
+            "font-size: 14px; margin-top: 10px;"
+        )
+
+        main_layout.addWidget(self.back_button)
+
+
 class MainWindow(QMainWindow):
     def __init__(self, ver):
         super().__init__()
@@ -181,13 +304,18 @@ class MainWindow(QMainWindow):
         # Create pages
         self.login_page = LoginScreen()
         self.clock_page = ClockScreen()
+        self.timecard_page = TimecardScreen()
 
         # Add pages to the stack
         self.stacked_widget.addWidget(self.login_page)  # Index 0
         self.stacked_widget.addWidget(self.clock_page)  # Index 1
+        self.stacked_widget.addWidget(self.timecard_page) # Index 2
 
     def logged_out(self):
         self.stacked_widget.setCurrentIndex(0)
 
     def go_to_clock(self):
         self.stacked_widget.setCurrentIndex(1)
+
+    def go_to_timecard(self):
+        self.stacked_widget.setCurrentIndex(2)
